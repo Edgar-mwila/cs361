@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #3498db;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+        }
+        #game {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+        }
+        #canvas-container {
+            height: 80vh;
+            width: 550px;
+            border: 3px solid #3498db;
+            border-radius: 15px;
+            margin: 20px auto;
+            position: relative;
+            background: linear-gradient(to bottom, #34495e, #2c3e50);
+            box-shadow: 0 0 30px rgba(52, 152, 219, 0.3);
+            overflow: hidden;
+        }
+        #player {
+            width: 50px;
+            height: 50px;
+            background-color: #e74c3c;
+            position: absolute;
+            bottom: 0;
+            left: 250px;
+            border-radius: 8px;
+            transition: all 0.1s ease;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.6);
+        }
+        #obstacle {
+            width: 50px;
+            height: 50px;
+            background-color: #3498db;
+            position: absolute;
+            top: 40px;
+            right: 200px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.6);
+        }
+        #score {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #fff;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background-color: #2980b9;
+            transform: scale(1.05);
+        }
+        #controls {
+            margin-top: 20px;
+            padding: 20px;
+            background-color: rgba(52, 152, 219, 0.1);
+            border-radius: 10px;
+        }
+        #controls p {
+            line-height: 1.6;
+            color: #ecf0f1;
+        }
+    </style>
+</head>
+<body>
+    <div id="game">
+        <div id="canvas-container">
+            <div id="score">Score: 0</div>
+            <div id="player"></div>
+            <div id="obstacle"></div>
+        </div>
+        <div id="controls">
+            <h1>🏎️ Drive Game</h1>
+            <button id="start-button">▶️ Start Game</button>
+            <button id="stop-button">⏹️ Stop Game</button>
+            <button id="reset-button">🔄 Reset Game</button>
+            <button id="pause-button">⏸️ Pause Game</button>
+            <button id="resume-button">⏯️ Resume Game</button>
+            <div id="controls">
+                <p style="margin-top: 20px; font-weight: bold;">
+                    🎮 Instructions:
+                    <br>
+                    Use Arrow Keys to move:
+                    <br>
+                    ↑ Up | ↓ Down | ← Left | → Right
+                    <br>
+                    Avoid the blue obstacles! 🚧
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+<script>
+    const player = document.getElementById('player');
+    const obstacle = document.getElementById('obstacle');
+    const scoreDisplay = document.getElementById('score');
+    const startButton = document.getElementById('start-button');
+    const stopButton = document.getElementById('stop-button');
+    const pauseButton = document.getElementById('pause-button');
+    const resetButton = document.getElementById('reset-button');
+    const resumeButton = document.getElementById('resume-button');
+
+    let score = 0;
+    let isGameRunning = false;
+    let isPaused = false;
+
+    let playerX = 250;
+    let playerY = 0;
+    let obstacleSpeed = 2;
+    let obstacles = [];
+    let gameLoop;
+    let spawnInterval;
+
+    function movePlayer(e) {
+        if (!isGameRunning || isPaused) return;
+        
+        const containerWidth = document.getElementById('canvas-container').offsetWidth;
+        const containerHeight = document.getElementById('canvas-container').offsetHeight;
+        
+        switch(e.key) {
+            case 'ArrowLeft':
+                playerX = Math.max(0, playerX - 10);
+                break;
+            case 'ArrowRight':
+                playerX = Math.min(containerWidth - 50, playerX + 10);
+                break;
+            case 'ArrowUp':
+                playerY = Math.min(containerHeight - 50, playerY + 10);
+                break;
+            case 'ArrowDown':
+                playerY = Math.max(0, playerY - 10);
+                break;
+        }
+        player.style.left = playerX + 'px';
+        player.style.bottom = playerY + 'px';
+    }
+
+    function spawnObstacle() {
+        const newObstacle = obstacle.cloneNode();
+        const x = Math.random() * (document.getElementById('canvas-container').offsetWidth - 50);
+        newObstacle.style.right = 'auto';
+        newObstacle.style.left = x + 'px';
+        newObstacle.style.top = '-50px';
+        document.getElementById('canvas-container').appendChild(newObstacle);
+        obstacles.push({ element: newObstacle, y: -50 });
+    }
+
+    function moveObstacle() {
+        const containerHeight = document.getElementById('canvas-container').offsetHeight;
+        const playerRect = player.getBoundingClientRect();
+
+        obstacles.forEach((obstacle, index) => {
+            obstacle.y += obstacleSpeed;
+            obstacle.element.style.top = obstacle.y + 'px';
+            
+            if (obstacle.y >= containerHeight) {
+                obstacle.element.remove();
+                obstacles.splice(index, 1);
+                score += 10;
+                scoreDisplay.textContent = `Score: ${score}`;
+                obstacleSpeed += 0.1;
+            }
+
+            const obstacleRect = obstacle.element.getBoundingClientRect();
+            if (playerRect.left < obstacleRect.right && 
+                playerRect.right > obstacleRect.left &&
+                playerRect.top < obstacleRect.bottom &&
+                playerRect.bottom > obstacleRect.top) {
+                stopGame(); 
+                alert(`Game Over! Your score: ${score}`);
+            }
+        });
+    }
+    
+    function startGame() {
+        if (!isGameRunning) {
+            isGameRunning = true;
+            isPaused = false;
+            score = 0;
+            obstacleSpeed = 2;
+            scoreDisplay.textContent = `Score: ${score}`;
+            spawnInterval = setInterval(spawnObstacle, 2000/(obstacleSpeed + (0.1*score)));
+            gameLoop = setInterval(moveObstacle, 20);
+        }
+    }
+
+    function stopGame() {
+        isGameRunning = false;
+        isPaused = false;
+        clearInterval(gameLoop);
+        clearInterval(spawnInterval);
+        obstacles.forEach(obstacle => obstacle.element.remove());
+        obstacles = [];
+    }
+
+    function pauseGame() {
+        if (isGameRunning) {
+            isPaused = true;
+            clearInterval(gameLoop);
+        }
+    }
+
+    function resumeGame() {
+        if (isGameRunning && isPaused) {
+            isPaused = false;
+            gameLoop = setInterval(moveObstacle, 20);
+        }
+    }
+
+    function resetGame() {
+        stopGame();
+        playerX = 250;
+        playerY = 0;
+        player.style.left = playerX + 'px';
+        player.style.bottom = playerY + 'px';
+        spawnObstacle();
+        score = 0;
+        scoreDisplay.textContent = `Score: ${score}`;
+    }
+
+    document.addEventListener('keydown', movePlayer);
+    startButton.addEventListener('click', startGame);
+    stopButton.addEventListener('click', stopGame);
+    pauseButton.addEventListener('click', pauseGame);
+    resumeButton.addEventListener('click', resumeGame);
+    resetButton.addEventListener('click', resetGame);
+</script>
+</html>
